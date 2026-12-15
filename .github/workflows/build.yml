@@ -11,11 +11,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Unzip ScreenSense project
+      - name: Clean old files and unzip latest ScreenSense project
         run: |
-          for z in *.zip; do
-            [ -f "$z" ] && unzip -o "$z" -x ".github/*" -d .
-          done
+          latest_zip=$(ls -1v *.zip 2>/dev/null | tail -n 1 || true)
+          if [ -n "$latest_zip" ] && [ -f "$latest_zip" ]; then
+            echo "Cleaning old project files..."
+            rm -rf app build.gradle.kts settings.gradle.kts gradle.properties
+            echo "Extracting latest archive: $latest_zip"
+            unzip -o "$latest_zip" -x ".github/*" -d .
+          elif [ ! -f "settings.gradle.kts" ]; then
+            echo "No project .zip found in repository yet."
+            exit 1
+          fi
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -32,7 +39,7 @@ jobs:
           gradle-version: '8.7'
 
       - name: Build Debug APK
-        run: gradle assembleDebug --stacktrace
+        run: gradle assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
